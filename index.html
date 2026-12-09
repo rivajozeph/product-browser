@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Product browser</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <main class="page">
+      <header class="page-header">
+        <h1>Product browser</h1>
+        <p>Search the DummyJSON product catalogue.</p>
+      </header>
+      <form id="search-form" class="search" role="search">
+        <label for="search">Search products</label>
+        <input
+          id="search"
+          name="search"
+          type="search"
+          placeholder="Try phone, shoes, watch..."
+          autocomplete="off"
+        />
+      </form>
+      <p id="status" class="status" role="status"></p>
+      <section id="results" class="grid" aria-label="Products"></section>
+      <div id="live" class="sr-only" aria-live="polite"></div>
+    </main>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
