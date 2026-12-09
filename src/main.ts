@@ -1,28 +1,25 @@
-const BASE_URL = "https://dummyjson.com";
-const PAGE_SIZE = 24;
-const DEBOUNCE_MS = 300;
+import { fetchProducts } from "./api";
+import type { Product } from "./types";
 
-const searchInput = document.querySelector("#search");
-const statusLine = document.querySelector("#status");
-const resultsGrid = document.querySelector("#results");
-const liveRegion = document.querySelector("#live");
-
-let debounceTimer;
-let inFlight = null;
-
-async function fetchProducts(query, signal) {
-  const trimmed = query.trim();
-  const url = trimmed
-    ? `${BASE_URL}/products/search?q=${encodeURIComponent(trimmed)}&limit=${PAGE_SIZE}`
-    : `${BASE_URL}/products?limit=${PAGE_SIZE}`;
-  const response = await fetch(url, { signal });
-  if (!response.ok) {
-    throw new Error(`Could not load products (${response.status})`);
-  }
-  return response.json();
+// Grab every element the page needs, and fail loudly if the HTML changes.
+function mustQuery<E extends Element>(selector: string): E {
+  const el = document.querySelector<E>(selector);
+  if (!el) throw new Error(`Missing element: ${selector}`);
+  return el;
 }
 
-function productCard(product) {
+const searchInput = mustQuery<HTMLInputElement>("#search");
+const statusLine = mustQuery<HTMLParagraphElement>("#status");
+const resultsGrid = mustQuery<HTMLElement>("#results");
+const liveRegion = mustQuery<HTMLDivElement>("#live");
+
+type LoadState = "loading" | "error" | "ready";
+
+const DEBOUNCE_MS = 300;
+let debounceTimer: number | undefined;
+let inFlight: AbortController | null = null;
+
+function productCard(product: Product): HTMLElement {
   const card = document.createElement("article");
   card.className = "card";
 
@@ -56,7 +53,7 @@ function productCard(product) {
   return card;
 }
 
-function renderSkeletons() {
+function renderSkeletons(): void {
   resultsGrid.replaceChildren();
   for (let i = 0; i < 6; i += 1) {
     const skeleton = document.createElement("div");
@@ -65,12 +62,14 @@ function renderSkeletons() {
   }
 }
 
-function showState(state, message) {
+function showState(state: LoadState, message: string): void {
   statusLine.textContent = message;
   statusLine.dataset.state = state;
 }
 
-async function load(query) {
+async function load(query: string): Promise<void> {
+  // Cancel the previous request so a slow old search can never
+  // overwrite a newer one.
   inFlight?.abort();
   const controller = new AbortController();
   inFlight = controller;
@@ -98,7 +97,7 @@ async function load(query) {
     const retry = document.createElement("button");
     retry.type = "button";
     retry.textContent = "Retry";
-    retry.addEventListener("click", () => load(query));
+    retry.addEventListener("click", () => void load(query));
     resultsGrid.append(retry);
   }
 }
@@ -106,8 +105,8 @@ async function load(query) {
 searchInput.addEventListener("input", () => {
   window.clearTimeout(debounceTimer);
   debounceTimer = window.setTimeout(() => {
-    load(searchInput.value);
+    void load(searchInput.value);
   }, DEBOUNCE_MS);
 });
 
-load("");
+void load("");
