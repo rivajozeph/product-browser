@@ -1,16 +1,36 @@
+type ProductRow = {
+  id: number;
+  title: string;
+  thumbnail: string;
+  price: number;
+  rating: number;
+  availabilityStatus: string;
+  brand?: string;
+};
+
 const BASE_URL = "https://dummyjson.com";
 const PAGE_SIZE = 24;
 const DEBOUNCE_MS = 300;
 
-const searchInput = document.querySelector("#search");
-const statusLine = document.querySelector("#status");
-const resultsGrid = document.querySelector("#results");
-const liveRegion = document.querySelector("#live");
+// Grab every element the page needs, and fail loudly if the HTML changes.
+function mustQuery<E extends Element>(selector: string): E {
+  const el = document.querySelector<E>(selector);
+  if (!el) throw new Error(`Missing element: ${selector}`);
+  return el;
+}
 
-let debounceTimer;
-let inFlight = null;
+const searchInput = mustQuery<HTMLInputElement>("#search");
+const statusLine = mustQuery<HTMLParagraphElement>("#status");
+const resultsGrid = mustQuery<HTMLElement>("#results");
+const liveRegion = mustQuery<HTMLDivElement>("#live");
 
-async function fetchProducts(query, signal) {
+let debounceTimer: number | undefined;
+let inFlight: AbortController | null = null;
+
+async function fetchProducts(
+  query: string,
+  signal: AbortSignal,
+): Promise<{ products: ProductRow[]; total: number }> {
   const trimmed = query.trim();
   const url = trimmed
     ? `${BASE_URL}/products/search?q=${encodeURIComponent(trimmed)}&limit=${PAGE_SIZE}`
@@ -19,10 +39,10 @@ async function fetchProducts(query, signal) {
   if (!response.ok) {
     throw new Error(`Could not load products (${response.status})`);
   }
-  return response.json();
+  return (await response.json()) as { products: ProductRow[]; total: number };
 }
 
-function productCard(product) {
+function productCard(product: ProductRow): HTMLElement {
   const card = document.createElement("article");
   card.className = "card";
 
@@ -56,7 +76,7 @@ function productCard(product) {
   return card;
 }
 
-function renderSkeletons() {
+function renderSkeletons(): void {
   resultsGrid.replaceChildren();
   for (let i = 0; i < 6; i += 1) {
     const skeleton = document.createElement("div");
@@ -65,12 +85,12 @@ function renderSkeletons() {
   }
 }
 
-function showState(state, message) {
+function showState(state: string, message: string): void {
   statusLine.textContent = message;
   statusLine.dataset.state = state;
 }
 
-async function load(query) {
+async function load(query: string): Promise<void> {
   inFlight?.abort();
   const controller = new AbortController();
   inFlight = controller;
