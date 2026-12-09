@@ -1,16 +1,5 @@
-type ProductRow = {
-  id: number;
-  title: string;
-  thumbnail: string;
-  price: number;
-  rating: number;
-  availabilityStatus: string;
-  brand?: string;
-};
-
-const BASE_URL = "https://dummyjson.com";
-const PAGE_SIZE = 24;
-const DEBOUNCE_MS = 300;
+import { fetchProducts } from "./api";
+import type { Product } from "./types";
 
 // Grab every element the page needs, and fail loudly if the HTML changes.
 function mustQuery<E extends Element>(selector: string): E {
@@ -24,25 +13,13 @@ const statusLine = mustQuery<HTMLParagraphElement>("#status");
 const resultsGrid = mustQuery<HTMLElement>("#results");
 const liveRegion = mustQuery<HTMLDivElement>("#live");
 
+type LoadState = "loading" | "error" | "ready";
+
+const DEBOUNCE_MS = 300;
 let debounceTimer: number | undefined;
 let inFlight: AbortController | null = null;
 
-async function fetchProducts(
-  query: string,
-  signal: AbortSignal,
-): Promise<{ products: ProductRow[]; total: number }> {
-  const trimmed = query.trim();
-  const url = trimmed
-    ? `${BASE_URL}/products/search?q=${encodeURIComponent(trimmed)}&limit=${PAGE_SIZE}`
-    : `${BASE_URL}/products?limit=${PAGE_SIZE}`;
-  const response = await fetch(url, { signal });
-  if (!response.ok) {
-    throw new Error(`Could not load products (${response.status})`);
-  }
-  return (await response.json()) as { products: ProductRow[]; total: number };
-}
-
-function productCard(product: ProductRow): HTMLElement {
+function productCard(product: Product): HTMLElement {
   const card = document.createElement("article");
   card.className = "card";
 
@@ -85,12 +62,14 @@ function renderSkeletons(): void {
   }
 }
 
-function showState(state: string, message: string): void {
+function showState(state: LoadState, message: string): void {
   statusLine.textContent = message;
   statusLine.dataset.state = state;
 }
 
 async function load(query: string): Promise<void> {
+  // Cancel the previous request so a slow old search can never
+  // overwrite a newer one.
   inFlight?.abort();
   const controller = new AbortController();
   inFlight = controller;
@@ -118,7 +97,7 @@ async function load(query: string): Promise<void> {
     const retry = document.createElement("button");
     retry.type = "button";
     retry.textContent = "Retry";
-    retry.addEventListener("click", () => load(query));
+    retry.addEventListener("click", () => void load(query));
     resultsGrid.append(retry);
   }
 }
@@ -126,8 +105,8 @@ async function load(query: string): Promise<void> {
 searchInput.addEventListener("input", () => {
   window.clearTimeout(debounceTimer);
   debounceTimer = window.setTimeout(() => {
-    load(searchInput.value);
+    void load(searchInput.value);
   }, DEBOUNCE_MS);
 });
 
-load("");
+void load("");
